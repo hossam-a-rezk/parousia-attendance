@@ -1,0 +1,38 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import { Bars, Empty, Field, Legend, Loading, Pill, SplitBars, Trend } from "@/components/ui";
+import { useData } from "@/lib/db";
+import { day, num, pct, shortDay } from "@/lib/format";
+import { build, loadCourses, loadReport } from "@/lib/report";
+import { exportSheet, type Row } from "@/lib/sheet";
+
+export default function Reports() {
+  const courses = useData(loadCourses, []);
+  const [course, setCourse] = useState(""), [group, setGroup] = useState(""), [student, setStudent] = useState(""), [from, setFrom] = useState(""), [to, setTo] = useState("");
+  useEffect(() => { if (!course && courses.data?.length) setCourse(courses.data[0].id); }, [courses.data, course]);
+  const { data, error } = useData(async () => course ? loadReport(course) : null, [course]);
+  const r = useMemo(() => data ? build(data, { group, from, to }) : null, [data, group, from, to]);
+  if (!courses.data) return <Loading error={courses.error} />;
+  const name = courses.data.find((c) => c.id === course)?.name ?? "", groups = [...new Set(data?.students.map((s) => s.group_name).filter(Boolean))] as string[];
+  const one = r?.rows.find((x) => x.student.id === student), facts = one ?? r?.total, grade = one ? one.grade : r?.grade;
+  const sess = new Map(data?.sessions.map((s) => [s.id, s]));
+  const summary = (): Row[] => (one ? [one] : r!.rows).map((x) => ({ "كود": x.student.code, "اسم": x.student.full_name, "المجموعة": x.student.group_name, "المحاضرات": x.total, "حاضر": x.present, "متأخر": x.late, "غائب": x.absent, "نسبة الحضور %": x.rate == null ? null : Math.round(x.rate * 100), "متوسط التأخير بالدقائق": x.avgDelay == null ? null : +x.avgDelay.toFixed(1), "الدرجة %": x.grade == null ? null : +(x.grade * 100).toFixed(1) }));
+  const detail = (): Row[] => (one ? [one] : r!.rows).flatMap((x) => [...x.obs].sort((a, b) => a.at - b.at).map((o) => { const s = sess.get((o as typeof o & { session: string }).session)!; return { "كود": x.student.code, "اسم": x.student.full_name, "التاريخ": s.session_date, "المحاضرة": s.title, "الحالة": { present: "حاضر", late: "متأخر", absent: "غائب" }[o.status], "دقائق التأخير": o.delay }; }));
+  const file = `تقرير ${one?.student.full_name ?? name}`;
+  const sorted = [...(r?.rows ?? [])].filter((x) => x.total);
+  return <div className="stack wide"><div className="row between"><h1>{one ? `تقرير ${one.student.full_name}` : `تقرير ${name}`}</h1>{r && r.rows.length > 0 && <div className="row no-print"><button className="btn small" onClick={() => exportSheet(file, [{ name: "الملخص", rows: summary() }, { name: "سجل الحضور", rows: detail() }], "xlsx")}>Excel</button><button className="btn small" onClick={() => exportSheet(file, [{ name: "الملخص", rows: summary() }], "csv")}>CSV</button><button className="btn small" onClick={() => print()}>PDF</button></div>}</div>
+    <div className="form no-print"><Field label="المادة"><select value={course} onChange={(e) => { setCourse(e.target.value); setStudent(""); setGroup(""); }}>{courses.data.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+      <Field label="المجموعة"><select value={group} onChange={(e) => { setGroup(e.target.value); setStudent(""); }}><option value="">كل المجموعات</option>{groups.map((g) => <option key={g}>{g}</option>)}</select></Field>
+      <Field label="الطالب"><select value={student} onChange={(e) => setStudent(e.target.value)}><option value="">كل الطلاب</option>{r?.rows.map((x) => <option key={x.student.id} value={x.student.id}>{x.student.full_name}</option>)}</select></Field>
+      <Field label="من تاريخ"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field><Field label="إلى تاريخ"><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field></div>
+    {!courses.data.length ? <div className="panel"><Empty text="أضف مادة أولًا لتظهر تقاريرها هنا." /></div> : !r || !facts ? <Loading error={error} /> : !facts.total && grade == null ? <div className="panel"><Empty text="لا توجد محاضرات منتهية أو درجات في هذه الفترة. تدخل المحاضرة في التقرير بعد انتهائها." /></div> : <>
+      <section className="panel facts"><div><b>{pct(facts.rate)}</b><span>نسبة الحضور</span></div><div><b>{pct(facts.lateRate)}</b><span>تأخير</span></div><div><b>{pct(facts.absentRate)}</b><span>غياب</span></div><div><b>{num(facts.avgDelay)}</b><span>متوسط التأخير بالدقائق</span></div><div><b>{pct(grade)}</b><span>{one ? "درجة الطالب" : "متوسط الدرجات"}</span></div></section>
+      {one ? <div className="cols"><section className="panel stack"><h2>سجل الحضور</h2><div className="scroll"><table><tbody>{[...one.obs].sort((a, b) => b.at - a.at).map((o) => { const s = sess.get((o as typeof o & { session: string }).session)!; return <tr key={s.id}><td>{day(s.session_date)}<div className="small muted">{s.title}</div></td><td><Pill status={o.status} /></td><td className="n">{o.delay ? `${o.delay} دقيقة` : "—"}</td></tr>; })}</tbody></table></div></section>
+        <section className="panel stack"><h2>الدرجات</h2>{one.grades.length ? <Bars max={1} rows={one.grades.map((g) => ({ label: g.title, value: g.score / g.max_score, text: `${Number(g.score)}/${Number(g.max_score)}` }))} /> : <Empty text="لا توجد درجات لهذا الطالب." />}</section></div> : <>
+        {r.trend.length > 0 && <section className="panel stack"><div className="row between"><h2>الحضور في كل محاضرة</h2><Legend /></div><Trend rows={r.trend.slice(-30).map((t) => ({ label: shortDay(t.session.session_date), present: t.present, late: t.late, absent: t.absent }))} /></section>}
+        {sorted.length > 0 && <div className="half"><section className="panel stack"><div className="row between"><h2>نسبة حضور كل طالب</h2><Legend /></div><SplitBars rows={[...sorted].sort((a, b) => a.rate! - b.rate!).slice(0, 25).map((x) => ({ label: x.student.full_name, present: x.present, late: x.late, absent: x.absent }))} /></section>
+          <section className="panel stack"><h2>متوسط تأخير كل طالب بالدقائق</h2><Bars rows={sorted.filter((x) => x.avgDelay != null).sort((a, b) => b.avgDelay! - a.avgDelay!).slice(0, 25).map((x) => ({ label: x.student.full_name, value: x.avgDelay!, text: num(x.avgDelay) }))} /></section></div>}
+        <section className="panel stack"><h2>جدول الطلاب</h2><div className="scroll"><table><thead><tr><th>الطالب</th><th>المحاضرات</th><th>حاضر</th><th>متأخر</th><th>غائب</th><th>الحضور</th><th>الدرجة</th></tr></thead><tbody>{r.rows.map((x) => <tr key={x.student.id}><td><button className="btn small no-print" onClick={() => { setStudent(x.student.id); scrollTo(0, 0); }}>{x.student.full_name}</button><span className="print-only">{x.student.full_name}</span></td><td className="n">{x.total}</td><td className="n">{x.present}</td><td className="n">{x.late}</td><td className="n">{x.absent}</td><td className="n">{pct(x.rate)}</td><td className="n">{pct(x.grade)}</td></tr>)}</tbody></table></div></section></>}
+    </>}
+  </div>;
+}
