@@ -35,6 +35,10 @@ test("a silent board gives a clear error", async () => {
   const p = new Pico({ readable: new ReadableStream({ start(c) { setTimeout(() => c.close(), 20); } }), writable: new WritableStream() }, 0);
   await assert.rejects(p.enter(), /DISCONNECTED|NO_MICROPYTHON/);
 });
+test("config records the connection type", () => {
+  const c = { ssid: "", password: "", url: "u", token: "t" };
+  assert.match(configFile({ ...c, usb: true }), /^USB = True$/m); assert.match(configFile(c), /^USB = False$/m);
+});
 test("config survives quotes, Arabic and backslashes", () => {
   const c = configFile({ ssid: "شبكة", password: 'a"b\\c\n', url: "https://x.y", token: "t" });
   assert.ok(c.includes('a\\x22b\\x5cc\\x0a') && !/[^\x00-\x7f]/.test(c));

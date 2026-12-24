@@ -101,3 +101,4 @@ progress { width: 100%; accent-color: var(--brand); height: 12px; }
   .side, .top, .no-print, .toast { display: none !important; } .shell { display: block; } body { background: #fff; } .main { padding: 0; max-width: none; } .panel { border: 0; padding: 8px 0; } .print-only { display: block; }
   tr, .hbar { break-inside: avoid; } * { print-color-adjust: exact; -webkit-print-color-adjust: exact; } .scroll { overflow: visible; }
 }
+.usb { background: #fff; color: var(--ink); border-radius: var(--r); padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: auto; } .usb + .me { margin-top: 0; } .usb button { background: none; border: 0; color: var(--brand); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; min-height: 32px; }

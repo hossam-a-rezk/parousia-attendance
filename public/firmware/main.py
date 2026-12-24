@@ -1,29 +1,75 @@
 # Basma attendance reader: Raspberry Pi Pico 2 W + AS608 + 16x2 I2C LCD.
 # Wiring: LCD SDA=GP2, SCL=GP3. AS608 RX=GP4 (Pico TX), TX=GP5 (Pico RX).
 from machine import UART, Pin, I2C
-import network
 import time
 import json
-try:
-    import requests
-except ImportError:
-    import urequests as requests
+import sys
+import select
 
 import config
 from lcd import Lcd
 
+USB = getattr(config, "USB", False)  # True: talk through the USB cable and the open website
+if not USB:
+    import network
+    try:
+        import requests
+    except ImportError:
+        import urequests as requests
+
 lcd = Lcd(I2C(1, sda=Pin(2), scl=Pin(3), freq=100000))
 uart = UART(1, baudrate=57600, tx=Pin(4), rx=Pin(5), timeout=500)
-wifi = network.WLAN(network.STA_IF)
+wifi = None if USB else network.WLAN(network.STA_IF)
 
 ADDRESS = b"\xFF\xFF\xFF\xFF"
 POLL_MS = 6000
 MAX_QUEUE = 300
 queue = []  # scans taken while offline: (finger_id, seconds clock)
 slots = None
+linked = False  # USB only: did the website answer the last request?
+request_id = time.ticks_ms() & 0xFFFF
 
 
 # ------------------------------------------------------------------ network
+def usb_read(buf, want_ack, limit_ms):
+    """Waits for the website's next line about the current request."""
+    poller = select.poll()
+    poller.register(sys.stdin, select.POLLIN)
+    start = time.ticks_ms()
+    while time.ticks_diff(time.ticks_ms(), start) < limit_ms:
+        if not poller.poll(10):
+            continue
+        ch = sys.stdin.read(1)
+        if ch not in ("\n", "\r"):
+            buf.append(ch)
+            if len(buf) > 2000:
+                buf.clear()
+            continue
+        line = "".join(buf)
+        buf.clear()
+        if not line.startswith("@BASMA "):
+            continue
+        try:
+            m = json.loads(line[7:])
+        except ValueError:
+            continue
+        if m.get("id") == request_id and (want_ack or "status" in m):
+            return m
+    return None
+
+
+def usb_post(path, body):
+    global linked, request_id
+    request_id = (request_id + 1) & 0xFFFFFF
+    print("@BASMA " + json.dumps({"id": request_id, "path": path, "token": config.TOKEN, "body": body}))
+    buf = []
+    m = usb_read(buf, True, 1000)  # the website confirms at once, so a closed page costs one second
+    linked = m is not None
+    if m and "status" not in m:
+        m = usb_read(buf, False, 15000)
+    return m["data"] if m and m["status"] in (200, 401) else None
+
+
 def connect_wifi(wait_s=15):
     if wifi.isconnected():
         return True
@@ -43,6 +89,8 @@ def connect_wifi(wait_s=15):
 
 def post(path, body):
     """Returns the server's answer, or None when it could not be reached."""
+    if USB:
+        return usb_post(path, body)
     if not wifi.isconnected():
         return None
     r = None
@@ -192,13 +240,13 @@ def recognize():
                 queue.append((finger, time.time()))
                 lcd.show("SAVED OFFLINE", "Sent when online")
             else:
-                lcd.show("MEMORY FULL", "Check WiFi")
+                lcd.show("MEMORY FULL", "Open website" if USB else "Check WiFi")
         else:
             lcd.show(answer.get("line1", "ERROR"), answer.get("line2", ""))
 
 
 def poll():
-    if not connect_wifi(5):
+    if not USB and not connect_wifi(5):
         lcd.show("NO WIFI", "Scans are saved")
         return
     flush_queue()
@@ -214,17 +262,18 @@ def main():
     global slots
     print("Starting Basma attendance reader")
     lcd.show("Fingerprint", "Initializing...")
-    connect_wifi()
+    if not USB:
+        connect_wifi()
     while not sensor_ready():
         lcd.show("Sensor Error", "Check AS608")
-        if connect_wifi(5):
+        if USB or connect_wifi(5):
             post("poll", {"sensor_ok": False})
         time.sleep(3)
     slots = read_slots()
     poll()
     last_poll = time.ticks_ms()
     while True:
-        lcd.show("System Ready", "put your finger")
+        lcd.show("Open website" if USB and not linked else "System Ready", "put your finger")
         code = command(0x01)[0]
         if code == 0:
             recognize()

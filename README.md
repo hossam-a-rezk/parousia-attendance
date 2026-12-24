@@ -20,7 +20,12 @@ Built with Next.js, Supabase (Postgres, Auth, Edge Functions) and MicroPython.
 2. Install [MicroPython for Pico 2 W](https://micropython.org/download/RPI_PICO2_W/).
 3. On the site, open **أجهزة البصمة**, add a device, and follow the steps. In Chrome or Edge the site installs the program over USB; in other browsers it downloads three files to copy with Thonny.
 
-Firmware lives in `public/firmware`. Wi-Fi details go into `config.py` on the board and are never sent to the site. Scans taken without Wi-Fi are kept in memory and sent later; they are lost if the board loses power first.
+Two connection types, chosen during installation:
+
+- **USB cable:** the reader stays plugged into a computer and the open website (Chrome or Edge) passes its requests on. No Wi-Fi needed. If the page is closed the reader shows `Open website`, keeps scans in memory, and sends them when the page is open again.
+- **Wi-Fi:** the reader works on its own over a 2.4GHz network.
+
+Firmware lives in `public/firmware`. Wi-Fi details go into `config.py` on the board and are never sent to the site. Scans taken without a connection are kept in memory and sent later; they are lost if the board loses power first.
 
 ## Device API
 

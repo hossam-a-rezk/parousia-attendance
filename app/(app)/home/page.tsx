@@ -27,7 +27,7 @@ export default function Home() {
   if (!d) return <Loading error={error} />;
   const connected = d.devices.some((x) => x.last_seen_at);
   const steps: [boolean, string, string, string, string][] = [
-    [connected, "وصّل جهاز البصمة", "اختر شبكة الواي فاي وثبّت البرنامج من المتصفح.", "/devices", "توصيل الجهاز"],
+    [connected, "وصّل جهاز البصمة", "بكابل USB أو بالواي فاي، ويُثبت البرنامج من المتصفح.", "/devices", "توصيل الجهاز"],
     [d.lectures > 0, "أضف مادة ومحاضراتها", "حدد الأيام والمواعيد وقواعد التأخير والغياب.", "/courses", "إضافة مادة"],
     [d.students > 0, "أضف الطلاب", "واحدًا واحدًا، أو ارفع ملف Excel.", "/students", "إضافة الطلاب"],
     [d.fingers > 0, "سجّل بصمات الطلاب", "اختر الطالب، ثم يضع إصبعه على الجهاز مرتين.", "/students", "تسجيل البصمات"],

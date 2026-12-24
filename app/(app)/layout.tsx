@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { MeCtx } from "@/components/session";
+import { UsbProvider, UsbStatus } from "@/components/usb";
 import { Field, Lcd, Loading, Modal, useAction } from "@/components/ui";
 import { db, errorText, type Profile } from "@/lib/db";
 
@@ -41,7 +42,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     <div className="panel stack"><h2>{me.status === "pending" ? "طلبك قيد المراجعة" : "هذا الحساب موقوف"}</h2><p>{me.status === "pending" ? "يعمل حسابك فور موافقة مدير النظام." : "تواصل مع مدير النظام لإعادة تفعيله."}</p><div className="row"><button className="btn primary" onClick={load}>تحديث الحالة</button><button className="btn" onClick={out}>تسجيل الخروج</button></div></div>
   </div></main>;
 
-  return <MeCtx.Provider value={me}><div className="shell">
+  return <MeCtx.Provider value={me}><UsbProvider><div className="shell">
     <header className="top"><b>بصمة</b><button aria-expanded={open} onClick={() => setOpen(true)}>القائمة</button></header>
     {open && <button className="scrim" aria-label="إغلاق القائمة" onClick={() => setOpen(false)} />}
     <aside className={`side ${open ? "open" : ""}`}>
@@ -50,6 +51,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         {links.map(([href, label]) => <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>{label}</Link>)}
         {group === "النظام" && me.role === "admin" && <Link href="/users" aria-current={path === "/users" ? "page" : undefined}>حسابات المحاضرين{pending > 0 && <b className="count">{pending}</b>}</Link>}
       </div>)}</nav>
+      <UsbStatus />
       <div className="me"><b>{me.full_name}</b><div className="small">{me.role === "admin" ? "مدير النظام" : "محاضر"}</div><div className="row"><button onClick={() => setPass(true)}>كلمة المرور</button><button onClick={out}>خروج</button></div></div>
     </aside>
     <main className="main">{children}</main>
@@ -57,5 +59,5 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       e.preventDefault(); const password = String(new FormData(e.currentTarget).get("password"));
       if (await run(async () => { const { error } = await db.auth.updateUser({ password }); if (error) throw error; }, "تم تغيير كلمة المرور")) setPass(false);
     }}><Field label="كلمة المرور الجديدة" hint="8 أحرف على الأقل"><input name="password" type="password" minLength={8} maxLength={72} required autoComplete="new-password" dir="ltr" /></Field><button className="btn primary" disabled={busy}>حفظ كلمة المرور</button></form></Modal>}
-  </div></MeCtx.Provider>;
+  </div></UsbProvider></MeCtx.Provider>;
 }

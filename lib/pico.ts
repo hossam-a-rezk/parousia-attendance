@@ -5,8 +5,8 @@ const enc = new TextEncoder();
 export const pyString = (s: string) => '"' + [...enc.encode(s)].map((b) => (b >= 32 && b < 127 && b !== 34 && b !== 92 ? String.fromCharCode(b) : "\\x" + b.toString(16).padStart(2, "0"))).join("") + '"';
 
 /** Secrets are written as UTF-8 byte strings, so Arabic or symbols in a Wi-Fi password survive. */
-export const configFile = (c: { ssid: string; password: string; url: string; token: string }) =>
-  `SSID = b${pyString(c.ssid)}.decode()\nPASSWORD = b${pyString(c.password)}.decode()\nURL = ${pyString(c.url)}\nTOKEN = ${pyString(c.token)}\n`;
+export const configFile = (c: { ssid: string; password: string; url: string; token: string; usb?: boolean }) =>
+  `USB = ${c.usb ? "True" : "False"}\nSSID = b${pyString(c.ssid)}.decode()\nPASSWORD = b${pyString(c.password)}.decode()\nURL = ${pyString(c.url)}\nTOKEN = ${pyString(c.token)}\n`;
 
 export class Pico {
   private buf = "";

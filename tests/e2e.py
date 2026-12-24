@@ -2,8 +2,11 @@
 
 Creates throwaway accounts, so use it on a fresh database with an unused setup code:
   APP=http://localhost:3000 SUPABASE_URL=... SUPABASE_KEY=... SETUP_CODE=... TEST_PASSWORD=... python tests/e2e.py
+
+MODE=usb sends everything through the website's real cable relay (needs Node 22).
+LECTURER=email skips account creation and uses an existing active lecturer, so the database need not be empty.
 """
-import datetime, json, os, sys, threading, time as real, types, urllib.error, urllib.request
+import datetime, json, os, queue, subprocess, sys, threading, time as real, types, urllib.error, urllib.request
 from zoneinfo import ZoneInfo
 
 APP, SB, KEY = os.environ["APP"], os.environ["SUPABASE_URL"], os.environ["SUPABASE_KEY"]
@@ -27,20 +30,24 @@ def ok(name, cond, detail=""):
 
 accounts = lambda b, t=None: http(SB + "/functions/v1/accounts", b, t)
 login = lambda e: http(SB + "/auth/v1/token?grant_type=password", {"email": e, "password": PASSWORD})[1].get("access_token")
-ADMIN, LECT = "e2e-admin@example.com", "e2e-lecturer@example.com"
+ADMIN, LECT = "e2e-admin@example.com", os.environ.get("LECTURER", "e2e-lecturer@example.com")
+USB = os.environ.get("MODE") == "usb"
 
 # --- accounts
-ok("wrong setup code refused", accounts({"action": "setup", "code": "nope", "name": "x", "email": "x@example.com", "password": PASSWORD})[0] == 403)
-ok("weak password refused, code stays usable", accounts({"action": "setup", "code": os.environ["SETUP_CODE"], "name": "x", "email": ADMIN, "password": "123"})[1]["error"] == "WEAK_PASSWORD")
-r = accounts({"action": "setup", "code": os.environ["SETUP_CODE"], "name": "مدير تجريبي", "email": ADMIN, "password": PASSWORD}); ok("first admin created", r[0] == 200, r)
-ok("setup code works once", accounts({"action": "setup", "code": os.environ["SETUP_CODE"], "name": "x", "email": "x@example.com", "password": PASSWORD})[0] == 403)
-r = accounts({"action": "register", "name": "محاضر تجريبي", "email": LECT, "password": PASSWORD}); ok("lecturer request sent", r[0] == 200, r)
-admin, lect = login(ADMIN), login(LECT)
 rest = lambda path, body=None, t=None, method=None: http(SB + "/rest/v1/" + path, body, t or lect, method, "return=representation")
-ok("pending lecturer cannot add a course", rest("courses", {"name": "x"})[0] in (401, 403))
-me = rest("profiles?select=*")[1]; ok("lecturer sees only their own profile", len(me) == 1 and me[0]["status"] == "pending", me)
-ok("lecturer cannot use admin actions", accounts({"action": "reset_password", "user_id": me[0]["id"], "password": PASSWORD}, lect)[0] == 403)
-ok("admin approves", len(rest("profiles?id=eq." + me[0]["id"], {"status": "active"}, admin, "PATCH")[1]) == 1)
+if "LECTURER" in os.environ:
+    lect = login(LECT); ok("lecturer signs in", bool(lect))
+else:
+    ok("wrong setup code refused", accounts({"action": "setup", "code": "nope", "name": "x", "email": "x@example.com", "password": PASSWORD})[0] == 403)
+    ok("weak password refused, code stays usable", accounts({"action": "setup", "code": os.environ["SETUP_CODE"], "name": "x", "email": ADMIN, "password": "123"})[1]["error"] == "WEAK_PASSWORD")
+    r = accounts({"action": "setup", "code": os.environ["SETUP_CODE"], "name": "مدير تجريبي", "email": ADMIN, "password": PASSWORD}); ok("first admin created", r[0] == 200, r)
+    ok("setup code works once", accounts({"action": "setup", "code": os.environ["SETUP_CODE"], "name": "x", "email": "x@example.com", "password": PASSWORD})[0] == 403)
+    r = accounts({"action": "register", "name": "محاضر تجريبي", "email": LECT, "password": PASSWORD}); ok("lecturer request sent", r[0] == 200, r)
+    admin, lect = login(ADMIN), login(LECT)
+    ok("pending lecturer cannot add a course", rest("courses", {"name": "x"})[0] in (401, 403))
+    me = rest("profiles?select=*")[1]; ok("lecturer sees only their own profile", len(me) == 1 and me[0]["status"] == "pending", me)
+    ok("lecturer cannot use admin actions", accounts({"action": "reset_password", "user_id": me[0]["id"], "password": PASSWORD}, lect)[0] == 403)
+    ok("admin approves", len(rest("profiles?id=eq." + me[0]["id"], {"status": "active"}, admin, "PATCH")[1]) == 1)
 
 # --- course data
 now = datetime.datetime.now(ZoneInfo("Africa/Cairo"))
@@ -95,12 +102,27 @@ class Response:
 def post(url, data, headers, timeout): return Response(*http(url, json.loads(data), headers["Authorization"][7:]))
 
 
-SPEED = 4
+SPEED = 1.5 if USB else 4  # the cable has real one-second reply limits
+inbox = queue.Queue()
 fake_time = types.SimpleNamespace(sleep=lambda s: real.sleep(s / SPEED), sleep_ms=lambda m: real.sleep(m / 1000 / SPEED), ticks_ms=lambda: int(real.monotonic() * 1000 * SPEED), ticks_diff=lambda a, b: a - b, time=lambda: int(real.time()))
 sys.modules.update(time=fake_time, machine=types.SimpleNamespace(UART=Sensor, Pin=lambda n: n, I2C=lambda *a, **k: types.SimpleNamespace(scan=lambda: [0x27], writeto=lambda *a: None)),
-                   network=types.SimpleNamespace(WLAN=Wlan, STA_IF=0), requests=types.SimpleNamespace(post=post), config=types.SimpleNamespace(SSID="x", PASSWORD="y", URL=APP, TOKEN=dev["token"]))
+                   network=types.SimpleNamespace(WLAN=Wlan, STA_IF=0), requests=types.SimpleNamespace(post=post), select=types.SimpleNamespace(POLLIN=1, poll=lambda: types.SimpleNamespace(register=lambda *a: None, poll=lambda ms: not inbox.empty() or real.sleep(0.002))),
+                   config=types.SimpleNamespace(USB=USB, SSID="x", PASSWORD="y", URL=APP, TOKEN=dev["token"]))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "public", "firmware"))
 import main as fw
+
+if USB:
+    cable = subprocess.Popen(["node", "--experimental-strip-types", "--no-warnings", os.path.join(os.path.dirname(__file__), "relay.ts"), APP], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+
+    def from_site():
+        while b := cable.stdout.read(1): inbox.put(b.decode())
+
+    def to_site(*a):
+        # Wlan.up = False stands for "nobody has the website open"
+        if Wlan.up: cable.stdin.write((" ".join(map(str, a)) + "\r\n").encode()); cable.stdin.flush()
+
+    threading.Thread(target=from_site, daemon=True).start()
+    fw.print, fw.sys = to_site, types.SimpleNamespace(stdin=types.SimpleNamespace(read=lambda n: inbox.get()))
 
 
 def screen(line1, line2=None, limit=40):
