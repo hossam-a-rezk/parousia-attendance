@@ -46,6 +46,12 @@ All requests are `POST` JSON with `Authorization: Bearer <device token>`.
 3. Copy `.env.example` to `.env.local`, fill it in, then `npm install` and `npm run dev`.
 4. Open `/setup#YOUR-CODE` to create the first admin.
 
+## Reports, attendance grades and predictions
+
+- **Reports:** one column chart for all students and one for each student, on a 0 to 100% axis, for any date range. Columns are weeks, or months when the period is longer than 12 weeks. "PDF per student" prints a report for each student.
+- **Attendance grades** (Grades page): the lecturer saves a period, how many sessions count and the total marks. Marks = attended / sessions x total. If more sessions were held than the number set, the first ones count. Sessions not held yet count as missed. The lecturer can adjust one student without changing the attendance record. These marks stay out of the academic total.
+- **Prediction for one student** (Insights): one written prediction from academic grades and one from attendance, using the full report or a saved attendance grade.
+
 ## Fail-risk model
 
 Insights shows each student's chance of failing. `POST /api/insights/risk` runs the weights in `lib/risk-model.json` and receives only a grade ratio and an absence ratio, never a name or code.

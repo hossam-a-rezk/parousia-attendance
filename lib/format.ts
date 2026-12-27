@@ -5,6 +5,8 @@ export const STATUS = { present: "Present", late: "Late", absent: "Absent" } as 
 export const time = (d: string | Date) => new Intl.DateTimeFormat(loc, { timeZone, hour: "numeric", minute: "2-digit" }).format(new Date(d));
 export const day = (d: string) => new Intl.DateTimeFormat(loc, { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(d.slice(0, 10) + "T00:00Z"));
 export const shortDay = (d: string) => new Intl.DateTimeFormat(loc, { timeZone: "UTC", day: "numeric", month: "numeric" }).format(new Date(d.slice(0, 10) + "T00:00Z"));
+export const dateText = (d: string) => new Intl.DateTimeFormat(loc, { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(new Date(d.slice(0, 10) + "T00:00Z"));
+export const monthText = (d: string) => new Intl.DateTimeFormat(loc, { timeZone: "UTC", month: "short" }).format(new Date(d.slice(0, 10) + "T00:00Z"));
 export const clock = (t: string) => new Intl.DateTimeFormat(loc, { timeZone: "UTC", hour: "numeric", minute: "2-digit" }).format(new Date(`2000-01-01T${t.slice(0, 5)}Z`));
 export const today = () => new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
 export const pct = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "—" : `${Math.round(n * 100)}%`);

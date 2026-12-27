@@ -26,6 +26,7 @@ const messages: [RegExp, string][] = [
   [/lectures_check\b|end_time/, "The end time must be after the start time."],
   [/lectures_check1/, "The absence limit must be after the late limit."],
   [/lectures_check2/, "The end date must be after the start date."],
+  [/attendance_plans_course_id_from_date/, "This period is already saved. Choose it from the list."],
   [/lcd_name/, "The LCD name accepts English letters only, up to 16 characters."],
   [/grades_check|score/, "The grade must be between zero and the maximum."],
   [/SENSOR_FULL/, "The sensor memory is full. Delete unused fingerprints, then try again."],

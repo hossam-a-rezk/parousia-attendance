@@ -1,9 +1,11 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { StudentPrediction } from "@/components/student-prediction";
 import { Bars, Empty, Field, Loading } from "@/components/ui";
 import { absenceRisk, correlation, gradeForecast, groupBy, mean, summarize } from "@/lib/analysis";
 import { useData } from "@/lib/db";
 import { DAYS, num, pct, today, WEEK } from "@/lib/format";
+import { riskText } from "@/lib/predict";
 import { build, loadCourses, loadReport, type ReportData } from "@/lib/report";
 import { riskModel, type RiskResult } from "@/lib/risk";
 import { exportSheet } from "@/lib/sheet";
@@ -40,7 +42,7 @@ async function failRisks(rows: ReturnType<typeof analyse>["rows"]): Promise<Map<
 }
 
 const level = (p: number) => p >= 0.5 ? ["absent", "High"] : p >= 0.25 ? ["late", "Medium"] : ["present", "Low"];
-const risk = (r?: RiskResult) => r ? <span className={`pill ${level(r.risk)[0]}`}>{level(r.risk)[1]}, {r.risk < 0.01 ? "under 1%" : r.risk > 0.99 ? "over 99%" : pct(r.risk)}<span className="muted">from {r.from === "grade" ? "grades" : "absences"}</span></span> : <span className="muted">Not enough data</span>;
+const risk = (r?: RiskResult) => r ? <span className={`pill ${level(r.risk)[0]}`}>{level(r.risk)[1]}, {riskText(r.risk)}<span className="muted">from {r.from === "grade" ? "grades" : "absences"}</span></span> : <span className="muted">Not enough data</span>;
 
 export default function Insights() {
   const courses = useData(loadCourses, []);
@@ -57,7 +59,8 @@ export default function Insights() {
     {!courses.data.length ? <div className="panel"><Empty text="Add a subject first to start the analysis." /></div> : !a ? <Loading error={error} /> : !a.r.total.total && a.r.grade == null ? <div className="panel"><Empty text="Insights start after the first session of this subject ends, or when you add grades." /></div> : <>
       {a.r.total.total > 0 && <div className="cols"><section className="panel stack"><h2>Automatic summary</h2><ul className="stack tight" style={{ margin: 0, paddingInlineStart: 20 }}>{a.lines.map((l) => <li key={l}>{l}</li>)}</ul></section>
         <section className="panel stack"><h2>Absence by day</h2><Bars max={1} color="var(--absent)" rows={a.days.map((x) => ({ label: DAYS[x.w], value: x.absentRate!, text: pct(x.absentRate) }))} /></section></div>}
-      <section className="panel stack"><h2>Student predictions</h2>
+      <StudentPrediction key={course} course={name} data={data!} rows={a.rows} expected={a.forecast.ok ? a.forecast.grade : null} />
+      <section className="panel stack"><h2>All students</h2>
         <p className="small muted">Fail risk is the chance of finishing below the pass mark. It uses grades when the student has any, otherwise absences after 3 sessions.</p>
         {fail.error && <p className="note bad small">Fail risk could not be loaded. {fail.error}</p>}
         <p className="small muted">{a.risk.method === "model" ? `Absence chance comes from a model trained on this subject's own ${a.risk.samples} attendance records. Tested on the latest sessions, its error was lower than a fixed estimate by ${pct(1 - a.risk.error! / a.risk.baseError!)}.` : a.risk.reason === "few" ? `Too few records in this subject to train an absence model (${a.risk.samples} so far). The chance shown is each student's own absence rate. The model starts by itself as sessions add up.` : "The absence model was no better than each student's own absence rate, so the rate is shown."}</p>

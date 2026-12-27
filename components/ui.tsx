@@ -63,3 +63,11 @@ export function Trend({ rows }: { rows: ({ label: string } & Split)[] }) {
   return <div style={{ width: `min(100%, ${Math.max(rows.length * 32, 120)}px)` }}><div className="trend">{rows.map((r, i) => { const t = r.present + r.late + r.absent || 1; return <div key={i} tabIndex={0} data-tip={`${r.label}: ${tip(r)}`}>{ORDER.map((s) => r[s] > 0 && <i key={s} style={{ height: `${(100 * r[s]) / t}%`, background: `var(--${s})` }} />)}</div>; })}</div>
     <div className="row between small muted"><span>{rows[0]?.label}</span>{rows.length > 1 && <span>{rows.at(-1)!.label}</span>}</div></div>;
 }
+
+/** Vertical columns on a 0 to 100% axis. A null value means there was no session. */
+export function Columns({ rows, title, average, upright }: { rows: { label: string; value: number | null }[]; title: string; average?: number | null; upright?: boolean }) {
+  const show = (v: number | null) => v == null ? "no session" : `${Math.round(v * 100)}%`;
+  return <figure className={`columns ${upright ? "upright" : ""}`} aria-label={title}><div className="axis" aria-hidden>{[100, 75, 50, 25, 0].map((v) => <span key={v}>{v}%</span>)}</div>
+    <div className="plot">{average != null && <div className="avg" style={{ bottom: `${average * 100}%` }} />}{rows.map((r, i) => <div className="col" key={i} tabIndex={0} data-tip={`${r.label}: ${show(r.value)}`}><b>{r.value == null ? "–" : Math.round(r.value * 100)}</b><i style={{ height: `${(r.value ?? 0) * 100}%` }} /></div>)}</div>
+    <div className="labels">{rows.map((r, i) => <span key={i}>{r.label}</span>)}</div></figure>;
+}
