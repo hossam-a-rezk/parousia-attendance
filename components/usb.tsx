@@ -48,7 +48,7 @@ export function UsbProvider({ children }: { children: ReactNode }) {
   const remember = useCallback((on: boolean) => { if (on) localStorage.setItem(KEY, "1"); else localStorage.removeItem(KEY); }, []);
   const connect = useCallback(async () => {
     try { held.current = false; const port = await request(); if (!run.current) await open(port); }
-    catch (e) { if (!/NotFoundError/.test(String(e))) toast("المنفذ مستخدم في نافذة أخرى أو برنامج آخر. أغلق Thonny وأي نافذة أخرى للموقع ثم أعد المحاولة.", true); }
+    catch (e) { if (!/NotFoundError/.test(String(e))) toast("The port is in use by another window or program. Close Thonny and any other window of this site, then try again.", true); }
   }, [open, request, toast]);
 
   useEffect(() => {
@@ -66,5 +66,5 @@ export function UsbStatus() {
   const [show, setShow] = useState(false);
   useEffect(() => { setShow(!!serial() && !!localStorage.getItem(KEY)); }, [state]);
   if (!show) return null;
-  return <div className="usb" role="status"><span className={`pill ${state === "on" ? "on" : state === "waiting" ? "late" : "absent"}`}>{state === "on" ? "الجهاز متصل بالكابل" : state === "waiting" ? "في انتظار رد الجهاز" : "الكابل غير متصل"}</span>{state === "off" && <button onClick={connect}>توصيل</button>}</div>;
+  return <div className="usb" role="status"><span className={`pill ${state === "on" ? "on" : state === "waiting" ? "late" : "absent"}`}>{state === "on" ? "Reader connected by cable" : state === "waiting" ? "Waiting for the reader" : "Cable not connected"}</span>{state === "off" && <button onClick={connect}>Connect</button>}</div>;
 }

@@ -24,16 +24,16 @@ export default function Login() {
 
   return <main className="gate"><div>
     <Lcd a={sent ? "REQUEST SENT" : "System Ready"} b={sent ? "WAIT APPROVAL" : "put your finger"} big />
-    <div style={{ textAlign: "center" }}><h1>بصمة</h1><p className="muted">نظام الحضور بالبصمة للمحاضرات</p></div>
+    <div style={{ textAlign: "center" }}><h1>Basma</h1><p className="muted">Fingerprint attendance for lectures</p></div>
     <div className="panel stack">
-      <div className="seg full"><button aria-pressed={mode === "in"} onClick={() => setMode("in")}>تسجيل الدخول</button><button aria-pressed={mode === "new"} onClick={() => setMode("new")}>طلب حساب</button></div>
-      {mode === "new" && sent ? <p className="note">وصل طلبك إلى مدير النظام. بعد الموافقة سجّل الدخول بنفس البريد وكلمة المرور.</p> :
+      <div className="seg full"><button aria-pressed={mode === "in"} onClick={() => setMode("in")}>Sign in</button><button aria-pressed={mode === "new"} onClick={() => setMode("new")}>Request account</button></div>
+      {mode === "new" && sent ? <p className="note">Your request was sent to the administrator. Once approved, sign in with the same email and password.</p> :
         <form className="stack" onSubmit={submit}>
-          {mode === "new" && <Field label="الاسم بالكامل"><input name="name" required maxLength={120} autoComplete="name" /></Field>}
-          <Field label="البريد الإلكتروني"><input name="email" type="email" required autoComplete="email" dir="ltr" /></Field>
-          <Field label="كلمة المرور" hint={mode === "new" ? "8 أحرف على الأقل" : undefined}><input name="password" type="password" required minLength={mode === "new" ? 8 : undefined} maxLength={72} autoComplete={mode === "new" ? "new-password" : "current-password"} dir="ltr" /></Field>
-          <button className="btn primary full" disabled={busy}>{mode === "new" ? "إرسال الطلب" : "دخول"}</button>
-          <p className="small muted">{mode === "new" ? "حسابات المحاضرين تعمل بعد موافقة مدير النظام." : "نسيت كلمة المرور؟ اطلب من مدير النظام تعيين كلمة جديدة."}</p>
+          {mode === "new" && <Field label="Full name"><input name="name" required maxLength={120} autoComplete="name" /></Field>}
+          <Field label="Email"><input name="email" type="email" required autoComplete="email" dir="ltr" /></Field>
+          <Field label="Password" hint={mode === "new" ? "At least 8 characters" : undefined}><input name="password" type="password" required minLength={mode === "new" ? 8 : undefined} maxLength={72} autoComplete={mode === "new" ? "new-password" : "current-password"} dir="ltr" /></Field>
+          <button className="btn primary full" disabled={busy}>{mode === "new" ? "Send request" : "Sign in"}</button>
+          <p className="small muted">{mode === "new" ? "Lecturer accounts work after an administrator approves them." : "Forgot your password? Ask the administrator to set a new one."}</p>
         </form>}
     </div>
   </div></main>;

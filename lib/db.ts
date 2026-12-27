@@ -20,27 +20,27 @@ export const DEVICE_COLS = "id,owner_id,name,shared,last_seen_at,sensor_ok,used_
 export const isOnline = (d: Device) => !!d.last_seen_at && Date.now() - Date.parse(d.last_seen_at) < 60_000;
 
 const messages: [RegExp, string][] = [
-  [/students_owner_id_code_key/, "يوجد طالب مسجل بنفس الكود."],
-  [/fingerprints_pkey/, "رقم البصمة هذا مرتبط بطالب آخر على نفس الجهاز."],
-  [/fingerprints_device_id_student_id_key/, "هذا الطالب له بصمة مسجلة على هذا الجهاز بالفعل."],
-  [/lectures_check\b|end_time/, "وقت نهاية المحاضرة يجب أن يكون بعد وقت بدايتها."],
-  [/lectures_check1/, "حد الغياب يجب أن يكون بعد حد التأخير."],
-  [/lectures_check2/, "تاريخ النهاية يجب أن يكون بعد تاريخ البداية."],
-  [/lcd_name/, "اسم الشاشة يقبل حروفًا إنجليزية فقط، بحد أقصى 16 حرفًا."],
-  [/grades_check|score/, "الدرجة يجب أن تكون بين صفر والدرجة النهائية."],
-  [/SENSOR_FULL/, "ذاكرة الحساس ممتلئة. احذف بصمات غير مستخدمة ثم أعد المحاولة."],
-  [/LAST_ADMIN/, "لا يمكن إزالة آخر مدير في النظام."],
-  [/row-level security|FORBIDDEN|permission denied/, "ليست لديك صلاحية لهذا الإجراء."],
-  [/EMAIL_EXISTS/, "هذا البريد مسجل بالفعل. سجّل الدخول بدلًا من ذلك."],
-  [/WEAK_PASSWORD|password/i, "كلمة المرور ضعيفة. استخدم 8 أحرف على الأقل."],
-  [/BAD_CODE/, "رابط الإعداد غير صحيح أو سبق استخدامه."],
-  [/TOO_MANY_PENDING/, "يوجد عدد كبير من الطلبات المعلقة. تواصل مع مدير النظام."],
-  [/Invalid login credentials/, "البريد أو كلمة المرور غير صحيحة."],
-  [/fetch|network/i, "تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة."],
+  [/students_owner_id_code_key/, "A student with this code already exists."],
+  [/fingerprints_pkey/, "This fingerprint number is linked to another student on the same reader."],
+  [/fingerprints_device_id_student_id_key/, "This student already has a fingerprint on this reader."],
+  [/lectures_check\b|end_time/, "The end time must be after the start time."],
+  [/lectures_check1/, "The absence limit must be after the late limit."],
+  [/lectures_check2/, "The end date must be after the start date."],
+  [/lcd_name/, "The LCD name accepts English letters only, up to 16 characters."],
+  [/grades_check|score/, "The grade must be between zero and the maximum."],
+  [/SENSOR_FULL/, "The sensor memory is full. Delete unused fingerprints, then try again."],
+  [/LAST_ADMIN/, "The last administrator cannot be removed."],
+  [/row-level security|FORBIDDEN|permission denied/, "You do not have permission to do this."],
+  [/EMAIL_EXISTS/, "This email is already registered. Sign in instead."],
+  [/WEAK_PASSWORD|password/i, "The password is too weak. Use at least 8 characters."],
+  [/BAD_CODE/, "The setup link is wrong or was already used."],
+  [/TOO_MANY_PENDING/, "Too many requests are waiting. Contact the administrator."],
+  [/Invalid login credentials/, "The email or password is wrong."],
+  [/fetch|network/i, "Could not reach the server. Check your internet connection, then try again."],
 ];
 export function errorText(e: unknown): string {
   const raw = e && typeof e === "object" && "message" in e ? String(e.message) : String(e);
-  return messages.find(([re]) => re.test(raw))?.[1] ?? "لم يتم الحفظ. راجع البيانات ثم أعد المحاولة.";
+  return messages.find(([re]) => re.test(raw))?.[1] ?? "Not saved. Check the details and try again.";
 }
 
 /** Unwraps a Supabase response, throwing on error. */

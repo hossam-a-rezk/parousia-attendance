@@ -32,19 +32,19 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); }, []);
   return <dialog ref={ref} onClose={onClose} aria-label={title}><div className="dialog stack">
-    <div className="row between"><h2>{title}</h2><button type="button" className="close" aria-label="إغلاق" onClick={() => ref.current?.close()}>×</button></div>{children}
+    <div className="row between"><h2>{title}</h2><button type="button" className="close" aria-label="Close" onClick={() => ref.current?.close()}>×</button></div>{children}
   </div></dialog>;
 }
 
 export function Confirm({ title, text, action, onYes, onClose }: { title: string; text: string; action: string; onYes: () => Promise<unknown>; onClose: () => void }) {
   const { busy, run } = useAction();
-  return <Modal title={title} onClose={onClose}><p>{text}</p><div className="row"><button className="btn danger" disabled={busy} onClick={async () => { if (await run(onYes)) onClose(); }}>{action}</button><button className="btn" onClick={onClose}>إلغاء</button></div></Modal>;
+  return <Modal title={title} onClose={onClose}><p>{text}</p><div className="row"><button className="btn danger" disabled={busy} onClick={async () => { if (await run(onYes)) onClose(); }}>{action}</button><button className="btn" onClick={onClose}>Cancel</button></div></Modal>;
 }
 
 export const Pill = ({ status }: { status: Status }) => <span className={`pill ${status}`}>{STATUS[status]}</span>;
 export const Lcd = ({ a, b, big }: { a: string; b: string; big?: boolean }) =>
-  <div className="lcd-box"><div className={`lcd ${big ? "big" : ""}`} role="img" aria-label={`شاشة الجهاز: ${a} ${b}`}><div>{a.slice(0, 16).padEnd(16)}{"\n"}{b.slice(0, 16).padEnd(16)}</div></div></div>;
-export const Loading = ({ error }: { error?: string }) => error ? <p className="note bad">{error}</p> : <p className="muted" role="status">جارٍ التحميل…</p>;
+  <div className="lcd-box"><div className={`lcd ${big ? "big" : ""}`} role="img" aria-label={`Reader screen: ${a} ${b}`}><div>{a.slice(0, 16).padEnd(16)}{"\n"}{b.slice(0, 16).padEnd(16)}</div></div></div>;
+export const Loading = ({ error }: { error?: string }) => error ? <p className="note bad">{error}</p> : <p className="muted" role="status">Loading…</p>;
 export const Empty = ({ text, children }: { text: string; children?: ReactNode }) => <div className="empty"><p className="muted">{text}</p>{children}</div>;
 
 const ORDER: Status[] = ["present", "late", "absent"];
@@ -55,7 +55,7 @@ export function Bars({ rows, max, color = "var(--brand)" }: { rows: { label: str
   return <div className="hbars">{rows.map((r, i) => <div className="hbar" key={i} tabIndex={0} data-tip={`${r.label}: ${r.text}`}><span>{r.label}</span><div className="track"><i style={{ width: `${(100 * r.value) / top}%`, background: color }} /></div><span className="small ltr">{r.text}</span></div>)}</div>;
 }
 export type Split = Record<Status, number>;
-const tip = (c: Split) => ORDER.map((s) => `${STATUS[s]} ${c[s]}`).join("، ");
+const tip = (c: Split) => ORDER.map((s) => `${STATUS[s]} ${c[s]}`).join(", ");
 export function SplitBars({ rows }: { rows: ({ label: string } & Split)[] }) {
   return <div className="hbars">{rows.map((r, i) => { const t = r.present + r.late + r.absent; return <div className="hbar" key={i} tabIndex={0} data-tip={`${r.label}: ${tip(r)}`}><span>{r.label}</span><div className="track">{ORDER.map((s) => r[s] > 0 && <i key={s} style={{ width: `${(100 * r[s]) / t}%`, background: `var(--${s})` }} />)}</div><span className="small ltr">{t ? Math.round((100 * (r.present + r.late)) / t) : 0}%</span></div>; })}</div>;
 }

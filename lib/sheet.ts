@@ -37,7 +37,7 @@ export function parseGrades(headers: string[], rows: string[][]) {
     rows.forEach((r, i) => {
       if (!r[c]) return;
       const score = Number(r[c]);
-      if (!r[code] || !Number.isFinite(score) || score < 0 || score > max) bad.push(`صف ${i + 2}، ${title}: ${r[c]}`);
+      if (!r[code] || !Number.isFinite(score) || score < 0 || score > max) bad.push(`Row ${i + 2}, ${title}: ${r[c]}`);
       else out.push({ code: r[code], title, score, max });
     });
   });
@@ -52,7 +52,7 @@ export async function exportSheet(name: string, sheets: { name: string; rows: Ro
   if (type === "csv") blob = new Blob(["\uFEFF" + X.utils.sheet_to_csv(X.utils.json_to_sheet(safe(sheets[0].rows)))], { type: "text/csv;charset=utf-8" });
   else {
     const wb = X.utils.book_new();
-    wb.Workbook = { Views: [{ RTL: true }] };
+    wb.Workbook = { Views: [{ RTL: false }] };
     for (const s of sheets) X.utils.book_append_sheet(wb, X.utils.json_to_sheet(safe(s.rows)), s.name.slice(0, 31));
     blob = new Blob([X.write(wb, { type: "array", bookType: "xlsx" })]);
   }

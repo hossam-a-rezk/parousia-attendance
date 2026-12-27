@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
-import { Alexandria, IBM_Plex_Sans_Arabic } from "next/font/google";
+import { Figtree, IBM_Plex_Sans_Arabic } from "next/font/google";
 import { Toaster } from "@/components/ui";
 import "./globals.css";
 
-const head = Alexandria({ subsets: ["arabic", "latin"], weight: "600", variable: "--head" });
-const body = IBM_Plex_Sans_Arabic({ subsets: ["arabic", "latin"], weight: ["400", "500", "600"], variable: "--body" });
+const latin = Figtree({ subsets: ["latin"], variable: "--latin" });
+// Student names can still be written in Arabic.
+const arabic = IBM_Plex_Sans_Arabic({ subsets: ["arabic"], weight: ["400", "600"], variable: "--arabic", preload: false });
 
-export const metadata: Metadata = { title: "بصمة | نظام الحضور", description: "تسجيل حضور الطلاب بالبصمة ومتابعة الغياب والدرجات" };
+export const metadata: Metadata = { title: "Basma | Attendance system", description: "Fingerprint attendance for students, with absence and grade follow-up" };
 
 export default function Root({ children }: { children: React.ReactNode }) {
-  return <html lang="ar" dir="rtl" className={`${head.variable} ${body.variable}`}><body><Toaster>{children}</Toaster></body></html>;
+  return <html lang="en" className={`${latin.variable} ${arabic.variable}`}><body><Toaster>{children}</Toaster></body></html>;
 }

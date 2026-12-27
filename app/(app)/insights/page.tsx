@@ -5,6 +5,7 @@ import { absenceRisk, correlation, gradeForecast, groupBy, mean, summarize } fro
 import { useData } from "@/lib/db";
 import { DAYS, num, pct, today, WEEK } from "@/lib/format";
 import { build, loadCourses, loadReport, type ReportData } from "@/lib/report";
+import { riskModel, type RiskResult } from "@/lib/risk";
 import { exportSheet } from "@/lib/sheet";
 
 function analyse(d: ReportData) {
@@ -20,17 +21,26 @@ function analyse(d: ReportData) {
   const both = r.rows.filter((x) => x.total >= 3 && x.grade != null), corr = both.length >= 8 ? correlation(both.map((x) => x.rate!), both.map((x) => x.grade!)) : null;
   const days = [...groupBy(r.obs, (o) => String(o.weekday))].map(([w, o]) => ({ w: +w, n: new Set(o.map((x) => x.at)).size, ...summarize(o) })).sort((a, b) => WEEK.indexOf(a.w) - WEEK.indexOf(b.w));
   const lines: string[] = [];
-  if (r.total.total) lines.push(`نسبة الحضور ${pct(r.total.rate)} في ${r.trend.length} محاضرة، ونسبة التأخير ${pct(r.total.lateRate)}.`);
-  if (r.trend.length >= 6) { const k = Math.min(4, Math.floor(r.trend.length / 2)), a = mean(r.trend.slice(-k).map((t) => t.rate!))!, b = mean(r.trend.slice(0, -k).map((t) => t.rate!))!; if (Math.abs(a - b) >= 0.05) lines.push(`${a > b ? "الحضور يتحسن" : "الحضور يتراجع"}: ${pct(a)} في آخر ${k} محاضرات مقابل ${pct(b)} قبلها.`); else lines.push(`الحضور مستقر في آخر ${k} محاضرات (${pct(a)}).`); }
-  const cmp = days.filter((x) => x.n >= 2); if (cmp.length >= 2) { const s = [...cmp].sort((a, b) => b.absentRate! - a.absentRate!); if (s[0].absentRate! - s.at(-1)!.absentRate! >= 0.1) lines.push(`أعلى غياب يوم ${DAYS[s[0].w]} (${pct(s[0].absentRate)})، وأقله يوم ${DAYS[s.at(-1)!.w]} (${pct(s.at(-1)!.absentRate)}).`); }
+  if (r.total.total) lines.push(`Attendance is ${pct(r.total.rate)} over ${r.trend.length} sessions, with ${pct(r.total.lateRate)} arriving late.`);
+  if (r.trend.length >= 6) { const k = Math.min(4, Math.floor(r.trend.length / 2)), a = mean(r.trend.slice(-k).map((t) => t.rate!))!, b = mean(r.trend.slice(0, -k).map((t) => t.rate!))!; if (Math.abs(a - b) >= 0.05) lines.push(`${a > b ? "Attendance is improving" : "Attendance is falling"}: ${pct(a)} in the last ${k} sessions, against ${pct(b)} before that.`); else lines.push(`Attendance is steady over the last ${k} sessions (${pct(a)}).`); }
+  const cmp = days.filter((x) => x.n >= 2); if (cmp.length >= 2) { const s = [...cmp].sort((a, b) => b.absentRate! - a.absentRate!); if (s[0].absentRate! - s.at(-1)!.absentRate! >= 0.1) lines.push(`Absence is highest on ${DAYS[s[0].w]} (${pct(s[0].absentRate)}) and lowest on ${DAYS[s.at(-1)!.w]} (${pct(s.at(-1)!.absentRate)}).`); }
   const streaks = r.rows.map((x) => { let n = 0; for (const o of [...x.obs].sort((a, b) => b.at - a.at)) { if (o.status !== "absent") break; n++; } return { name: x.student.full_name, n }; }).filter((x) => x.n >= 2).sort((a, b) => b.n - a.n);
-  if (streaks.length) lines.push(`غياب متتالٍ يحتاج متابعة: ${streaks.slice(0, 5).map((s) => `${s.name} (${s.n} محاضرات)`).join("، ")}.`);
-  if (corr != null && Math.abs(corr) >= 0.3) lines.push(corr > 0 ? `الطلاب الأكثر حضورًا درجاتهم أعلى في هذه المادة (ارتباط ${num(corr, 2)}). هذا ارتباط وليس دليلًا على السبب.` : `لا يظهر أن الحضور يرفع الدرجات في هذه المادة (ارتباط ${num(corr, 2)}).`);
+  if (streaks.length) lines.push(`Missed sessions in a row, worth a follow-up: ${streaks.slice(0, 5).map((s) => `${s.name} (${s.n} sessions)`).join(", ")}.`);
+  if (corr != null && Math.abs(corr) >= 0.3) lines.push(corr > 0 ? `Students who attend more have higher grades in this subject (correlation ${num(corr, 2)}). This is a correlation, not proof of a cause.` : `Attendance does not seem to raise grades in this subject (correlation ${num(corr, 2)}).`);
   const rows = r.rows.map((x) => ({ ...x, p: risk.probability.get(x.student.id) ?? 0, expected: forecast.grade.get(x.student.id) ?? null })).sort((a, b) => b.p - a.p);
   return { r, risk, forecast, days, lines, rows };
 }
 
-const level = (p: number) => p >= 0.5 ? ["absent", "مرتفع"] : p >= 0.25 ? ["late", "متوسط"] : ["present", "منخفض"];
+/** Only two numbers per student are sent. Absence needs 3 finished sessions before it says anything. */
+async function failRisks(rows: ReturnType<typeof analyse>["rows"]): Promise<Map<string, RiskResult>> {
+  const r = await fetch("/api/insights/risk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ students: rows.map((x) => ({ grade: x.grade, absence: x.total >= 3 ? x.absentRate : null })) }) });
+  if (!r.ok) throw new Error("fetch " + r.status);
+  const { results } = await r.json() as { results: RiskResult[] };
+  return new Map(rows.map((x, i) => [x.student.id, results[i]]));
+}
+
+const level = (p: number) => p >= 0.5 ? ["absent", "High"] : p >= 0.25 ? ["late", "Medium"] : ["present", "Low"];
+const risk = (r?: RiskResult) => r ? <span className={`pill ${level(r.risk)[0]}`}>{level(r.risk)[1]}, {pct(r.risk)}<span className="muted">from {r.from === "grade" ? "grades" : "absences"}</span></span> : <span className="muted">Not enough data</span>;
 
 export default function Insights() {
   const courses = useData(loadCourses, []);
@@ -38,18 +48,23 @@ export default function Insights() {
   useEffect(() => { if (!course && courses.data?.length) setCourse(courses.data[0].id); }, [courses.data, course]);
   const { data, error } = useData(async () => course ? loadReport(course) : null, [course]);
   const a = useMemo(() => data ? analyse(data) : null, [data]);
+  const fail = useData(async () => a ? failRisks(a.rows) : null, [a]);
   if (!courses.data) return <Loading error={courses.error} />;
   const name = courses.data.find((c) => c.id === course)?.name ?? "";
-  const table = () => a!.rows.map((x) => ({ "كود": x.student.code, "اسم": x.student.full_name, "نسبة الغياب الحالية %": x.absentRate == null ? null : Math.round(x.absentRate * 100), "احتمال غياب المحاضرة القادمة %": Math.round(x.p * 100), "الدرجة الحالية %": x.grade == null ? null : +(x.grade * 100).toFixed(1), "الدرجة المتوقعة %": x.expected == null ? null : +(x.expected * 100).toFixed(1) }));
-  return <div className="stack wide"><div className="row between"><h1>التحليل والتوقعات</h1>{!!a?.r.total.total && <div className="row no-print"><button className="btn small" onClick={() => exportSheet(`تحليل ${name}`, [{ name: "التوقعات", rows: table() }, { name: "الملخص", rows: a.lines.map((l) => ({ "الملاحظة": l })) }], "xlsx")}>Excel</button><button className="btn small" onClick={() => exportSheet(`تحليل ${name}`, [{ name: "التوقعات", rows: table() }], "csv")}>CSV</button><button className="btn small" onClick={() => print()}>PDF</button></div>}</div>
-    <div className="form"><Field label="المادة"><select value={course} onChange={(e) => setCourse(e.target.value)}>{courses.data.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field></div>
-    {!courses.data.length ? <div className="panel"><Empty text="أضف مادة أولًا ليبدأ التحليل." /></div> : !a ? <Loading error={error} /> : !a.r.total.total ? <div className="panel"><Empty text="يبدأ التحليل بعد انتهاء أول محاضرة مسجلة في هذه المادة." /></div> : <>
-      <div className="cols"><section className="panel stack"><h2>ملخص تلقائي</h2><ul className="stack tight" style={{ margin: 0, paddingInlineStart: 20 }}>{a.lines.map((l) => <li key={l}>{l}</li>)}</ul></section>
-        <section className="panel stack"><h2>الغياب حسب اليوم</h2><Bars max={1} color="var(--absent)" rows={a.days.map((x) => ({ label: DAYS[x.w], value: x.absentRate!, text: pct(x.absentRate) }))} /></section></div>
-      <section className="panel stack"><h2>توقعات الطلاب</h2>
-        <p className="small muted">{a.risk.method === "model" ? `احتمال الغياب من نموذج تعلم آلي (انحدار لوجستي) تدرّب على ${a.risk.samples} سجل حضور. اختُبر على أحدث المحاضرات وكان خطؤه أقل من التقدير الثابت بنسبة ${pct(1 - a.risk.error! / a.risk.baseError!)}.` : a.risk.reason === "few" ? `البيانات قليلة لتدريب نموذج موثوق (${a.risk.samples} سجل). الاحتمال المعروض محسوب من معدل غياب كل طالب، ويبدأ النموذج تلقائيًا مع زيادة المحاضرات.` : "جرّبنا نموذج التعلم الآلي ولم يكن أدق من معدل غياب كل طالب، لذلك نعرض المعدل."}</p>
-        <p className="small muted">{a.forecast.ok ? `الدرجة المتوقعة محسوبة من الحضور والتأخير، بمتوسط خطأ ${num(a.forecast.mae! * 100)} نقطة مئوية.` : a.forecast.reason === "few" ? "توقع الدرجات يحتاج درجات 8 طلاب على الأقل، لكل منهم 3 محاضرات مسجلة." : "الحضور وحده لا يفسر الدرجات في هذه المادة، لذلك لا نعرض درجة متوقعة."}</p>
-        <div className="scroll"><table><thead><tr><th>الطالب</th><th>الغياب الحالي</th><th>احتمال الغياب القادم</th><th>الدرجة الحالية</th>{a.forecast.ok && <th>الدرجة المتوقعة</th>}</tr></thead><tbody>{a.rows.map((x) => { const [c, t] = level(x.p); return <tr key={x.student.id}><td>{x.student.full_name}</td><td className="n">{pct(x.absentRate)}</td><td><span className={`pill ${c}`}>{t}، {pct(x.p)}</span></td><td className="n">{pct(x.grade)}</td>{a.forecast.ok && <td className="n">{pct(x.expected)}</td>}</tr>; })}</tbody></table></div>
-        <p className="small muted">التوقعات تساعد على المتابعة المبكرة، ولا تكفي وحدها لاتخاذ قرار بشأن أي طالب.</p></section></>}
+  const table = () => a!.rows.map((x) => ({ "Code": x.student.code, "Name": x.student.full_name, "Current absence %": x.absentRate == null ? null : Math.round(x.absentRate * 100), "Chance of missing next session %": Math.round(x.p * 100), "Fail risk %": fail.data?.get(x.student.id) ? Math.round(fail.data.get(x.student.id)!.risk * 100) : null, "Current grade %": x.grade == null ? null : +(x.grade * 100).toFixed(1), "Expected grade %": x.expected == null ? null : +(x.expected * 100).toFixed(1) }));
+  return <div className="stack wide"><div className="row between"><h1>Insights</h1>{!!a && (!!a.r.total.total || a.r.grade != null) && <div className="row no-print"><button className="btn small" onClick={() => exportSheet(`Insights ${name}`, [{ name: "Predictions", rows: table() }, { name: "Summary", rows: a.lines.map((l) => ({ "Note": l })) }], "xlsx")}>Excel</button><button className="btn small" onClick={() => exportSheet(`Insights ${name}`, [{ name: "Predictions", rows: table() }], "csv")}>CSV</button><button className="btn small" onClick={() => print()}>PDF</button></div>}</div>
+    <div className="form"><Field label="Subject"><select value={course} onChange={(e) => setCourse(e.target.value)}>{courses.data.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field></div>
+    {!courses.data.length ? <div className="panel"><Empty text="Add a subject first to start the analysis." /></div> : !a ? <Loading error={error} /> : !a.r.total.total && a.r.grade == null ? <div className="panel"><Empty text="Insights start after the first session of this subject ends, or when you add grades." /></div> : <>
+      {a.r.total.total > 0 && <div className="cols"><section className="panel stack"><h2>Automatic summary</h2><ul className="stack tight" style={{ margin: 0, paddingInlineStart: 20 }}>{a.lines.map((l) => <li key={l}>{l}</li>)}</ul></section>
+        <section className="panel stack"><h2>Absence by day</h2><Bars max={1} color="var(--absent)" rows={a.days.map((x) => ({ label: DAYS[x.w], value: x.absentRate!, text: pct(x.absentRate) }))} /></section></div>}
+      <section className="panel stack"><h2>Student predictions</h2>
+        <p className="small muted">Fail risk is the chance of finishing below the pass mark. It uses grades when the student has any, otherwise absences after 3 sessions.</p>
+        {fail.error && <p className="note bad small">Fail risk could not be loaded. {fail.error}</p>}
+        <p className="small muted">{a.risk.method === "model" ? `Absence chance comes from a model trained on this subject's own ${a.risk.samples} attendance records. Tested on the latest sessions, its error was lower than a fixed estimate by ${pct(1 - a.risk.error! / a.risk.baseError!)}.` : a.risk.reason === "few" ? `Too few records in this subject to train an absence model (${a.risk.samples} so far). The chance shown is each student's own absence rate. The model starts by itself as sessions add up.` : "The absence model was no better than each student's own absence rate, so the rate is shown."}</p>
+        <p className="small muted">{a.forecast.ok ? `Expected grade is based on attendance and delay, with an average error of ${num(a.forecast.mae! * 100)} percentage points.` : a.forecast.reason === "few" ? "Expected grades need at least 8 students with grades and 3 recorded sessions each." : "Attendance alone does not explain grades in this subject, so no expected grade is shown."}</p>
+        <div className="scroll"><table><thead><tr><th>Student</th><th>Fail risk</th><th>Absence so far</th><th>Chance of missing next</th><th>Current grade</th>{a.forecast.ok && <th>Expected grade</th>}</tr></thead><tbody>{a.rows.map((x) => { const [c, t] = level(x.p); return <tr key={x.student.id}><td>{x.student.full_name}</td><td>{risk(fail.data?.get(x.student.id))}</td><td className="n">{pct(x.absentRate)}</td><td><span className={`pill ${c}`}>{t}, {pct(x.p)}</span></td><td className="n">{pct(x.grade)}</td>{a.forecast.ok && <td className="n">{pct(x.expected)}</td>}</tr>; })}</tbody></table></div>
+        <p className="small muted">Predictions help you follow up early. They are not enough on their own to make a decision about a student.</p></section>
+      <section className="panel stack"><h2>About the fail-risk model</h2><div className="scroll"><table><thead><tr><th>Based on</th><th>Accuracy</th><th>Simple guess</th><th>At-risk students caught</th><th>Trained on</th></tr></thead><tbody>{([["Grades", riskModel.grade], ["Absences", riskModel.absence]] as const).map(([n, m]) => <tr key={n}><td><b>{n}</b></td><td className="n">{pct(m.metrics.accuracy)}</td><td className="n">{pct(m.metrics.majority_baseline)}</td><td className="n">{pct(m.metrics.recall)}</td><td><a href={m.dataset} target="_blank" rel="noreferrer">Kaggle dataset</a>, {m.train_students} students{m.synthetic ? " (computer-generated data)" : " (real school records)"}</td></tr>)}</tbody></table></div>
+        <p className="small muted">Accuracy was measured on students kept out of training. The simple guess always gives the most common answer. Your own students may differ from these datasets.</p></section></>}
   </div>;
 }

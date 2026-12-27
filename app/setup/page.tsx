@@ -22,13 +22,13 @@ export default function Setup() {
   };
   return <main className="gate"><div>
     <Lcd a="FIRST SETUP" b="CREATE ADMIN" big />
-    <div style={{ textAlign: "center" }}><h1>إنشاء حساب المدير</h1><p className="muted">هذه الخطوة تتم مرة واحدة فقط. المدير يوافق على حسابات المحاضرين.</p></div>
+    <div style={{ textAlign: "center" }}><h1>Create the administrator account</h1><p className="muted">This is done only once. The administrator approves lecturer accounts.</p></div>
     <form className="panel stack" onSubmit={submit}>
-      <Field label="كود الإعداد"><input name="code" required value={code} onChange={(e) => setCode(e.target.value)} dir="ltr" autoComplete="off" /></Field>
-      <Field label="الاسم بالكامل"><input name="name" required maxLength={120} autoComplete="name" /></Field>
-      <Field label="البريد الإلكتروني"><input name="email" type="email" required autoComplete="email" dir="ltr" /></Field>
-      <Field label="كلمة المرور" hint="8 أحرف على الأقل"><input name="password" type="password" required minLength={8} maxLength={72} autoComplete="new-password" dir="ltr" /></Field>
-      <button className="btn primary full" disabled={busy}>إنشاء حساب المدير</button>
+      <Field label="Setup code"><input name="code" required value={code} onChange={(e) => setCode(e.target.value)} dir="ltr" autoComplete="off" /></Field>
+      <Field label="Full name"><input name="name" required maxLength={120} autoComplete="name" /></Field>
+      <Field label="Email"><input name="email" type="email" required autoComplete="email" dir="ltr" /></Field>
+      <Field label="Password" hint="At least 8 characters"><input name="password" type="password" required minLength={8} maxLength={72} autoComplete="new-password" dir="ltr" /></Field>
+      <button className="btn primary full" disabled={busy}>Create the administrator account</button>
     </form>
   </div></main>;
 }

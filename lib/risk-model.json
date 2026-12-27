@@ -1,0 +1,86 @@
+{
+  "grade": {
+    "input": "average grade so far, 0 to 1",
+    "target": "final grade below 50%",
+    "synthetic": false,
+    "dataset": "https://www.kaggle.com/datasets/larsen0966/student-performance-data-set",
+    "licence": "CC0",
+    "train_students": 519,
+    "weight": -41.57487571441476,
+    "bias": 18.177456607264144,
+    "metrics": {
+      "test_students": 130,
+      "accuracy": 0.9154,
+      "majority_baseline": 0.8462,
+      "balanced_accuracy": 0.8682,
+      "recall": 0.8,
+      "precision": 0.6957,
+      "auc": 0.9523,
+      "cv5_accuracy": 0.9322
+    },
+    "check": [
+      [
+        0.0,
+        0.9999999872464557
+      ],
+      [
+        0.25,
+        0.9995837206649938
+      ],
+      [
+        0.5,
+        0.06849880009416508
+      ],
+      [
+        0.75,
+        2.251976167573134e-06
+      ],
+      [
+        1.0,
+        6.896519856303697e-11
+      ]
+    ]
+  },
+  "absence": {
+    "input": "share of lectures missed, 0 to 1 (absences out of the dataset's 0-30 range)",
+    "target": "GPA below 2.0",
+    "synthetic": true,
+    "dataset": "https://www.kaggle.com/datasets/rabieelkharoua/students-performance-dataset",
+    "licence": "CC BY 4.0, Rabie El Kharoua",
+    "train_students": 1913,
+    "weight": 15.154148661131346,
+    "bias": -6.952294785759778,
+    "metrics": {
+      "test_students": 479,
+      "accuracy": 0.9165,
+      "majority_baseline": 0.5324,
+      "balanced_accuracy": 0.9156,
+      "recall": 0.9294,
+      "precision": 0.9151,
+      "auc": 0.9777,
+      "cv5_accuracy": 0.8951
+    },
+    "check": [
+      [
+        0.0,
+        0.0009555239143677126
+      ],
+      [
+        0.25,
+        0.04055259908063924
+      ],
+      [
+        0.5,
+        0.65130479944984
+      ],
+      [
+        0.75,
+        0.9880300847736173
+      ],
+      [
+        1.0,
+        0.9997259302666474
+      ]
+    ]
+  }
+}

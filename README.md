@@ -1,4 +1,4 @@
-# بصمة | Basma attendance
+# Basma attendance
 
 Fingerprint attendance for lectures. A Raspberry Pi Pico 2 W with an AS608 sensor and a 16x2 LCD sends each scan to the website, which finds the right lecture and marks the student present, late or absent.
 
@@ -18,7 +18,7 @@ Built with Next.js, Supabase (Postgres, Auth, Edge Functions) and MicroPython.
 
 1. Wire it: LCD SDA to GP2, SCL to GP3. AS608 RX to GP4, TX to GP5. Shared GND.
 2. Install [MicroPython for Pico 2 W](https://micropython.org/download/RPI_PICO2_W/).
-3. On the site, open **أجهزة البصمة**, add a device, and follow the steps. In Chrome or Edge the site installs the program over USB; in other browsers it downloads three files to copy with Thonny.
+3. On the site, open **Fingerprint readers**, add a device, and follow the steps. In Chrome or Edge the site installs the program over USB; in other browsers it downloads three files to copy with Thonny.
 
 Two connection types, chosen during installation:
 
@@ -45,6 +45,19 @@ All requests are `POST` JSON with `Authorization: Bearer <device token>`.
    `insert into private.setup (code_hash) values (sha256(convert_to('YOUR-CODE', 'UTF8')));`
 3. Copy `.env.example` to `.env.local`, fill it in, then `npm install` and `npm run dev`.
 4. Open `/setup#YOUR-CODE` to create the first admin.
+
+## Fail-risk model
+
+Insights shows each student's chance of failing. `POST /api/insights/risk` runs the weights in `lib/risk-model.json` and receives only a grade ratio and an absence ratio, never a name or code.
+
+| Input | Test accuracy | Always guessing the common answer | 5-fold accuracy | Data |
+| --- | --- | --- | --- | --- |
+| Grades so far | 91.5% (130 students) | 84.6% | 93.2% | [UCI student performance](https://www.kaggle.com/datasets/larsen0966/student-performance-data-set), real, CC0 |
+| Absences | 91.6% (479 students) | 53.2% | 89.5% | [Students Performance Dataset](https://www.kaggle.com/datasets/rabieelkharoua/students-performance-dataset) by Rabie El Kharoua, **synthetic**, CC BY 4.0 |
+
+Limits: both datasets describe secondary-school students, not this site's users. The absence model reads the dataset's 0 to 30 absences as a share of lectures missed. Use the result for early follow-up, not for decisions.
+
+Retrain with `pip install scikit-learn pandas` and `python ml/train.py`. The script refuses to save a model below 80% test accuracy or no better than the simple guess.
 
 ## Tests
 

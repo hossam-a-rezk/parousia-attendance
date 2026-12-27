@@ -15,8 +15,8 @@ const load = async () => {
 };
 type Data = Awaited<ReturnType<typeof load>>;
 
-const WHY: Record<string, string> = { TIMEOUT: "انتهى الوقت قبل وضع الإصبع.", UNCLEAR: "الصورة غير واضحة. نظّف الإصبع والحساس.", MISMATCH: "القراءتان غير متطابقتين. استخدم نفس الإصبع في المرتين.", STORE: "لم يتمكن الحساس من حفظ البصمة.", EXPIRED: "لم يستجب الجهاز. تأكد أنه متصل بالكهرباء والواي فاي." };
-const why = (m: string | null) => m?.startsWith("DUPLICATE:") ? `هذا الإصبع محفوظ على الجهاز برقم ${m.slice(10)}. اربط هذا الرقم بالطالب بالأسفل، أو استخدم إصبعًا آخر.` : WHY[m ?? ""] ?? "لم يتم حفظ البصمة.";
+const WHY: Record<string, string> = { TIMEOUT: "Time ran out before a finger was placed.", UNCLEAR: "The image was not clear. Clean the finger and the sensor.", MISMATCH: "The two reads did not match. Use the same finger both times.", STORE: "The sensor could not store the fingerprint.", EXPIRED: "The reader did not answer. Check that it is powered and connected." };
+const why = (m: string | null) => m?.startsWith("DUPLICATE:") ? `This finger is already stored on the reader as number ${m.slice(10)}. Link that number to the student below, or use another finger.` : WHY[m ?? ""] ?? "The fingerprint was not saved.";
 
 function FingerModal({ student, data, reload, close }: { student: Student; data: Data; reload: () => Promise<void>; close: () => void }) {
   const { busy, run } = useAction();
@@ -40,16 +40,16 @@ function FingerModal({ student, data, reload, close }: { student: Student; data:
     return () => { live = false; clearInterval(t); clearTimeout(stop); };
   }, [cmd, reload]);
   const here = mine.find((f) => f.device_id === dev);
-  return <Modal title={`بصمة ${student.full_name}`} onClose={close}>
-    {!data.devices.length ? <Empty text="وصّل جهاز البصمة أولًا، ثم عد لتسجيل بصمات الطلاب."><Link className="btn primary" href="/devices">توصيل جهاز</Link></Empty> : <>
-      <Field label="الجهاز"><select value={dev} disabled={!!cmd} onChange={(e) => { setDev(e.target.value); setState(undefined); }}>{data.devices.map((d) => <option key={d.id} value={d.id}>{d.name} ({isOnline(d) ? "متصل" : "غير متصل"})</option>)}</select></Field>
-      {here && !cmd && <div className="row between note"><span>مسجل على هذا الجهاز برقم <b>{here.finger_id}</b></span><button className="btn small danger" disabled={busy} onClick={() => run(async () => { await must(db.from("fingerprints").delete().eq("device_id", dev).eq("finger_id", here.finger_id).select("finger_id").single()); setState(undefined); await reload(); }, "تم حذف البصمة")}>حذف البصمة</button></div>}
-      {cmd ? <div className="stack" role="status"><Lcd a={state?.status === "sent" ? "NEW FINGERPRINT" : "Please wait"} b={state?.status === "sent" ? "Put finger" : ""} /><p>{state?.status === "sent" ? "الجهاز جاهز. ضع الإصبع، ارفعه عندما تطلب الشاشة، ثم ضع نفس الإصبع مرة ثانية." : "في انتظار الجهاز. يستغرق ذلك عدة ثوانٍ."}</p></div>
-        : <>{state?.status === "done" && <p className="note">تم حفظ البصمة وربطها بالطالب.</p>}{state?.status === "failed" && <p className="note bad">{why(state.message)}</p>}
-          {state?.status !== "done" && <button className="btn primary" disabled={busy || !device || !isOnline(device)} onClick={() => run(async () => { setState(undefined); setCmd(await must(db.rpc("request_enroll", { p_student: student.id, p_device: dev })) as number); })}>{here ? "إعادة تسجيل البصمة" : "تسجيل البصمة الآن"}</button>}
-          {device && !isOnline(device) && <p className="small muted">الجهاز غير متصل. شغّله وانتظر ظهور System Ready على شاشته.</p>}</>}
-      {!here && !cmd && <details><summary>البصمة محفوظة على الحساس من قبل؟</summary><form className="stack tight" style={{ paddingTop: 12 }} onSubmit={(e) => { e.preventDefault(); run(async () => { await must(db.from("fingerprints").insert({ device_id: dev, finger_id: +number, student_id: student.id }).select("finger_id").single()); setState(undefined); await reload(); }, "تم ربط الرقم بالطالب"); }}>
-        <Field label="رقم البصمة على الجهاز" hint={free.length ? `أرقام محفوظة بلا طالب: ${free.slice(0, 20).join("، ")}` : "الرقم الذي سُجلت به البصمة على الحساس"}><input type="number" min={0} max={999} required value={number} onChange={(e) => setNumber(e.target.value)} list="slots" /></Field><datalist id="slots">{free.map((n) => <option key={n} value={n} />)}</datalist><button className="btn" disabled={busy}>ربط الرقم</button></form></details>}
+  return <Modal title={`Fingerprint: ${student.full_name}`} onClose={close}>
+    {!data.devices.length ? <Empty text="Connect a fingerprint reader first, then come back to enroll students."><Link className="btn primary" href="/devices">Connect a reader</Link></Empty> : <>
+      <Field label="Reader"><select value={dev} disabled={!!cmd} onChange={(e) => { setDev(e.target.value); setState(undefined); }}>{data.devices.map((d) => <option key={d.id} value={d.id}>{d.name} ({isOnline(d) ? "Connected" : "Not connected"})</option>)}</select></Field>
+      {here && !cmd && <div className="row between note"><span>Stored on this reader as number <b>{here.finger_id}</b></span><button className="btn small danger" disabled={busy} onClick={() => run(async () => { await must(db.from("fingerprints").delete().eq("device_id", dev).eq("finger_id", here.finger_id).select("finger_id").single()); setState(undefined); await reload(); }, "Fingerprint deleted")}>Delete fingerprint</button></div>}
+      {cmd ? <div className="stack" role="status"><Lcd a={state?.status === "sent" ? "NEW FINGERPRINT" : "Please wait"} b={state?.status === "sent" ? "Put finger" : ""} /><p>{state?.status === "sent" ? "The reader is ready. Place the finger, lift it when the screen asks, then place the same finger again." : "Waiting for the reader. This takes a few seconds."}</p></div>
+        : <>{state?.status === "done" && <p className="note">Fingerprint saved and linked to the student.</p>}{state?.status === "failed" && <p className="note bad">{why(state.message)}</p>}
+          {state?.status !== "done" && <button className="btn primary" disabled={busy || !device || !isOnline(device)} onClick={() => run(async () => { setState(undefined); setCmd(await must(db.rpc("request_enroll", { p_student: student.id, p_device: dev })) as number); })}>{here ? "Enroll again" : "Enroll fingerprint now"}</button>}
+          {device && !isOnline(device) && <p className="small muted">The reader is not connected. Turn it on and wait for System Ready on its screen.</p>}</>}
+      {!here && !cmd && <details><summary>Is the fingerprint already on the sensor?</summary><form className="stack tight" style={{ paddingTop: 12 }} onSubmit={(e) => { e.preventDefault(); run(async () => { await must(db.from("fingerprints").insert({ device_id: dev, finger_id: +number, student_id: student.id }).select("finger_id").single()); setState(undefined); await reload(); }, "Number linked to the student"); }}>
+        <Field label="Fingerprint number on the reader" hint={free.length ? `Stored numbers without a student: ${free.slice(0, 20).join(", ")}` : "The number the fingerprint was stored under"}><input type="number" min={0} max={999} required value={number} onChange={(e) => setNumber(e.target.value)} list="slots" /></Field><datalist id="slots">{free.map((n) => <option key={n} value={n} />)}</datalist><button className="btn" disabled={busy}>Link number</button></form></details>}
     </>}
   </Modal>;
 }
@@ -63,23 +63,23 @@ function Import({ data, close }: { data: Data; close: (saved?: boolean) => void 
     setRows(undefined); setProblem(""); if (!file) return;
     try {
       const { headers, rows } = await readSheet(file), at = (r: string[], k: Parameters<typeof column>[1], n: number) => { const c = column(headers, k); return c < 0 ? "" : (r[c] ?? "").slice(0, n); };
-      if (column(headers, "code") < 0 || column(headers, "name") < 0) { setProblem("الصف الأول يجب أن يحتوي على عمودي «كود» و«اسم». نزّل النموذج الجاهز لترى الشكل المطلوب."); return; }
+      if (column(headers, "code") < 0 || column(headers, "name") < 0) { setProblem("The first row must contain the columns Code and Name. Download the template to see the format."); return; }
       const seen = new Map(rows.map((r) => ({ code: at(r, "code", 40), full_name: at(r, "name", 120), group_name: at(r, "group", 60) || null, phone: at(r, "phone", 30) || null, lcd_name: /^[ -~]{1,16}$/.test(at(r, "lcd", 16)) ? at(r, "lcd", 16) : null })).filter((r) => r.code && r.full_name).map((r) => [r.code, r]));
-      if (!seen.size) setProblem("لم نجد صفوفًا بها كود واسم."); else setRows([...seen.values()]);
-    } catch { setProblem("تعذرت قراءة الملف. استخدم Excel أو CSV بحجم أقل من 5 ميجابايت."); }
+      if (!seen.size) setProblem("No rows with a code and a name were found."); else setRows([...seen.values()]);
+    } catch { setProblem("The file could not be read. Use Excel or CSV, smaller than 5 MB."); }
   };
   const save = async () => { if (await run(async () => {
     const ids: string[] = [];
     for (let i = 0; i < rows!.length; i += 200) ids.push(...((await must(db.from("students").upsert(rows!.slice(i, i + 200), { onConflict: "owner_id,code" }).select("id"))) as { id: string }[]).map((x) => x.id));
     if (course) { const { error } = await db.from("enrollments").upsert(ids.map((student_id) => ({ course_id: course, student_id })), { onConflict: "course_id,student_id", ignoreDuplicates: true }); if (error) throw error; }
-  }, `تم حفظ ${rows!.length} طالب`)) close(true); };
-  return <Modal title="رفع الطلاب من ملف" onClose={() => close()}>
-    <div className="row between"><p className="small">الأعمدة: كود، اسم، المجموعة، الموبايل، اسم الشاشة. الكود المسجل من قبل يتم تحديث بياناته.</p><button className="btn small" onClick={() => exportSheet("نموذج الطلاب", [{ name: "الطلاب", rows: [{ "كود": "1001", "اسم": "اسم الطالب", "المجموعة": "أ", "الموبايل": "", "اسم الشاشة": "Student Name" }] }], "xlsx")}>تنزيل النموذج</button></div>
-    <Field label="ملف Excel أو CSV"><input type="file" accept=".xlsx,.xls,.csv" onChange={(e) => read(e.target.files?.[0])} /></Field>
+  }, `Saved: ${rows!.length} students`)) close(true); };
+  return <Modal title="Upload students from a file" onClose={() => close()}>
+    <div className="row between"><p className="small">Columns: Code, Name, Group, Phone, LCD name. Students whose code already exists are updated.</p><button className="btn small" onClick={() => exportSheet("Students template", [{ name: "Students", rows: [{ "Code": "1001", "Name": "Student name", "Group": "A", "Phone": "", "LCD name": "Student Name" }] }], "xlsx")}>Download template</button></div>
+    <Field label="Excel or CSV file"><input type="file" accept=".xlsx,.xls,.csv" onChange={(e) => read(e.target.files?.[0])} /></Field>
     {problem && <p className="note bad">{problem}</p>}
-    {rows && <><div className="scroll" style={{ maxHeight: 220, overflowY: "auto" }}><table><thead><tr><th>كود</th><th>الاسم</th><th>المجموعة</th></tr></thead><tbody>{rows.slice(0, 50).map((r) => <tr key={r.code}><td>{r.code}</td><td>{r.full_name}</td><td>{r.group_name}</td></tr>)}</tbody></table></div>
-      {data.courses.length > 0 && <Field label="إضافتهم إلى مادة"><select value={course} onChange={(e) => setCourse(e.target.value)}><option value="">بدون مادة الآن</option>{data.courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>}
-      <button className="btn primary" disabled={busy} onClick={save}>حفظ {rows.length} طالب</button></>}
+    {rows && <><div className="scroll" style={{ maxHeight: 220, overflowY: "auto" }}><table><thead><tr><th>Code</th><th>Name</th><th>Group</th></tr></thead><tbody>{rows.slice(0, 50).map((r) => <tr key={r.code}><td>{r.code}</td><td>{r.full_name}</td><td>{r.group_name}</td></tr>)}</tbody></table></div>
+      {data.courses.length > 0 && <Field label="Add them to a subject"><select value={course} onChange={(e) => setCourse(e.target.value)}><option value="">No subject for now</option>{data.courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>}
+      <button className="btn primary" disabled={busy} onClick={save}>Save {rows.length} students</button></>}
   </Modal>;
 }
 
@@ -102,26 +102,26 @@ export default function Students() {
       const s = await must(edit!.id ? db.from("students").update(row).eq("id", edit!.id).select("*").single() : db.from("students").insert(row).select("*").single()) as Student;
       if (courses.length) { const { error } = await db.from("enrollments").insert(courses.map((course_id) => ({ course_id, student_id: s.id }))); if (error) { await reload(); throw error; } }
       await reload(); if (!edit!.id) setFinger(s);
-    }, "تم حفظ الطالب")) setEdit(undefined);
+    }, "Student saved")) setEdit(undefined);
   };
   return <div className="stack wide">
-    <div className="row between"><h1>الطلاب والبصمات</h1><div className="row"><button className="btn" onClick={() => setImp(true)}>رفع ملف Excel</button><button className="btn primary" onClick={() => setEdit({})}>إضافة طالب</button></div></div>
+    <div className="row between"><h1>Students and fingerprints</h1><div className="row"><button className="btn" onClick={() => setImp(true)}>Upload Excel file</button><button className="btn primary" onClick={() => setEdit({})}>Add student</button></div></div>
     {error && <p className="note bad">{error}</p>}
     <section className="panel stack">
-      {!d.students.length ? <Empty text="أضف طلابك واحدًا واحدًا، أو ارفعهم مرة واحدة من ملف Excel." /> : <>
-        <div className="row"><input className="grow" placeholder="ابحث بالاسم أو الكود" aria-label="بحث" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: "auto" }} />{groups.length > 0 && <select aria-label="المجموعة" value={group} onChange={(e) => setGroup(e.target.value)} style={{ width: 180 }}><option value="">كل المجموعات</option>{groups.map((g) => <option key={g}>{g}</option>)}</select>}<span className="muted small">{shown.length} طالب، {shown.filter((s) => linked.has(s.id)).length} لهم بصمة</span></div>
-        <div className="scroll"><table><thead><tr><th>الطالب</th><th>المجموعة</th><th>المواد</th><th>رقم البصمة</th><th /></tr></thead><tbody>{shown.map((s) => <tr key={s.id}><td><b>{s.full_name}</b><div className="small muted">{s.code}</div></td><td>{s.group_name ?? "—"}</td><td className="small">{d.enr.filter((e) => e.student_id === s.id).map((e) => d.courses.find((c) => c.id === e.course_id)?.name).filter(Boolean).join("، ") || "—"}</td><td><span className={`pill ${linked.has(s.id) ? "on" : ""}`}>{linked.get(s.id)?.join("، ") ?? "غير مسجلة"}</span></td><td><div className="row"><button className={`btn small ${linked.has(s.id) ? "" : "primary"}`} onClick={() => setFinger(s)}>البصمة</button><button className="btn small" onClick={() => setEdit(s)}>تعديل</button><button className="btn small danger" onClick={() => setDel(s)}>حذف</button></div></td></tr>)}</tbody></table></div></>}
+      {!d.students.length ? <Empty text="Add students one by one, or upload them all from an Excel file." /> : <>
+        <div className="row"><input className="grow" placeholder="Search by name or code" aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: "auto" }} />{groups.length > 0 && <select aria-label="Group" value={group} onChange={(e) => setGroup(e.target.value)} style={{ width: 180 }}><option value="">All groups</option>{groups.map((g) => <option key={g}>{g}</option>)}</select>}<span className="muted small">{shown.length} students, {shown.filter((s) => linked.has(s.id)).length} with a fingerprint</span></div>
+        <div className="scroll"><table><thead><tr><th>Student</th><th>Group</th><th>Subjects</th><th>Fingerprint</th><th /></tr></thead><tbody>{shown.map((s) => <tr key={s.id}><td><b>{s.full_name}</b><div className="small muted">{s.code}</div></td><td>{s.group_name ?? "—"}</td><td className="small">{d.enr.filter((e) => e.student_id === s.id).map((e) => d.courses.find((c) => c.id === e.course_id)?.name).filter(Boolean).join(", ") || "—"}</td><td><span className={`pill ${linked.has(s.id) ? "on" : ""}`}>{linked.get(s.id)?.join(", ") ?? "Not enrolled"}</span></td><td><div className="row"><button className={`btn small ${linked.has(s.id) ? "" : "primary"}`} onClick={() => setFinger(s)}>Fingerprint</button><button className="btn small" onClick={() => setEdit(s)}>Edit</button><button className="btn small danger" onClick={() => setDel(s)}>Delete</button></div></td></tr>)}</tbody></table></div></>}
     </section>
-    {edit && <Modal title={edit.id ? "تعديل بيانات الطالب" : "طالب جديد"} onClose={() => setEdit(undefined)}><form className="form" onSubmit={save}>
-      <Field label="اسم الطالب" all><input name="full_name" required maxLength={120} defaultValue={edit.full_name} /></Field>
-      <Field label="كود الطالب"><input name="code" required maxLength={40} defaultValue={edit.code} /></Field>
-      <Field label="المجموعة"><input name="group_name" maxLength={60} defaultValue={edit.group_name ?? ""} list="g" /></Field><datalist id="g">{groups.map((g) => <option key={g} value={g} />)}</datalist>
-      <Field label="الاسم على شاشة الجهاز" hint="بالإنجليزية، حتى 16 حرفًا"><input name="lcd_name" maxLength={16} pattern="[ -~]{1,16}" title="حروف إنجليزية وأرقام فقط" dir="ltr" defaultValue={edit.lcd_name ?? ""} /></Field>
-      <Field label="الموبايل"><input name="phone" type="tel" maxLength={30} dir="ltr" defaultValue={edit.phone ?? ""} /></Field>
-      {!edit.id && d.courses.length > 0 && <div className="field all"><span>المواد</span><div className="row">{d.courses.map((c) => <label className="check" key={c.id}><input type="checkbox" name="course" value={c.id} defaultChecked={d.courses.length === 1} />{c.name}</label>)}</div></div>}
-      <button className="btn primary all" disabled={busy}>{edit.id ? "حفظ التعديل" : "حفظ ثم تسجيل البصمة"}</button></form></Modal>}
+    {edit && <Modal title={edit.id ? "Edit student" : "New student"} onClose={() => setEdit(undefined)}><form className="form" onSubmit={save}>
+      <Field label="Student name" all><input name="full_name" required maxLength={120} defaultValue={edit.full_name} /></Field>
+      <Field label="Student code"><input name="code" required maxLength={40} defaultValue={edit.code} /></Field>
+      <Field label="Group"><input name="group_name" maxLength={60} defaultValue={edit.group_name ?? ""} list="g" /></Field><datalist id="g">{groups.map((g) => <option key={g} value={g} />)}</datalist>
+      <Field label="Name on the reader screen" hint="In English letters, up to 16"><input name="lcd_name" maxLength={16} pattern="[ -~]{1,16}" title="English letters and numbers only" dir="ltr" defaultValue={edit.lcd_name ?? ""} /></Field>
+      <Field label="Phone"><input name="phone" type="tel" maxLength={30} dir="ltr" defaultValue={edit.phone ?? ""} /></Field>
+      {!edit.id && d.courses.length > 0 && <div className="field all"><span>Subjects</span><div className="row">{d.courses.map((c) => <label className="check" key={c.id}><input type="checkbox" name="course" value={c.id} defaultChecked={d.courses.length === 1} />{c.name}</label>)}</div></div>}
+      <button className="btn primary all" disabled={busy}>{edit.id ? "Save changes" : "Save, then enroll fingerprint"}</button></form></Modal>}
     {finger && <FingerModal key={finger.id} student={finger} data={d} reload={reload} close={() => setFinger(undefined)} />}
     {imp && <Import data={d} close={(saved) => { setImp(false); if (saved) reload(); }} />}
-    {del && <Confirm title={`حذف ${del.full_name}`} text="سيُحذف حضور الطالب ودرجاته وبصمته نهائيًا، ولا يمكن التراجع." action="حذف الطالب" onClose={() => setDel(undefined)} onYes={async () => { await must(db.from("students").delete().eq("id", del.id).select("id").single()); await reload(); }} />}
+    {del && <Confirm title={`Delete ${del.full_name}`} text="The student's attendance, grades and fingerprint will be permanently deleted. This cannot be undone." action="Delete student" onClose={() => setDel(undefined)} onYes={async () => { await must(db.from("students").delete().eq("id", del.id).select("id").single()); await reload(); }} />}
   </div>;
 }
