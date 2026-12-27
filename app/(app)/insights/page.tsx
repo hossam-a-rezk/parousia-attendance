@@ -40,7 +40,7 @@ async function failRisks(rows: ReturnType<typeof analyse>["rows"]): Promise<Map<
 }
 
 const level = (p: number) => p >= 0.5 ? ["absent", "High"] : p >= 0.25 ? ["late", "Medium"] : ["present", "Low"];
-const risk = (r?: RiskResult) => r ? <span className={`pill ${level(r.risk)[0]}`}>{level(r.risk)[1]}, {pct(r.risk)}<span className="muted">from {r.from === "grade" ? "grades" : "absences"}</span></span> : <span className="muted">Not enough data</span>;
+const risk = (r?: RiskResult) => r ? <span className={`pill ${level(r.risk)[0]}`}>{level(r.risk)[1]}, {r.risk < 0.01 ? "under 1%" : r.risk > 0.99 ? "over 99%" : pct(r.risk)}<span className="muted">from {r.from === "grade" ? "grades" : "absences"}</span></span> : <span className="muted">Not enough data</span>;
 
 export default function Insights() {
   const courses = useData(loadCourses, []);
