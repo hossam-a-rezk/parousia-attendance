@@ -24,7 +24,7 @@ export default function Login() {
 
   return <main className="gate"><div>
     <Lcd a={sent ? "REQUEST SENT" : "System Ready"} b={sent ? "WAIT APPROVAL" : "put your finger"} big />
-    <div style={{ textAlign: "center" }}><h1>Basma</h1><p className="muted">Fingerprint attendance for lectures</p></div>
+    <div style={{ textAlign: "center" }}><h1>Parousia</h1><p className="muted">Fingerprint attendance for lectures</p></div>
     <div className="panel stack">
       <div className="seg full"><button aria-pressed={mode === "in"} onClick={() => setMode("in")}>Sign in</button><button aria-pressed={mode === "new"} onClick={() => setMode("new")}>Request account</button></div>
       {mode === "new" && sent ? <p className="note">Your request was sent to the administrator. Once approved, sign in with the same email and password.</p> :

@@ -1,4 +1,4 @@
-# Basma attendance reader: Raspberry Pi Pico 2 W + AS608 + 16x2 I2C LCD.
+# Parousia attendance reader: Raspberry Pi Pico 2 W + AS608 + 16x2 I2C LCD.
 # Wiring: LCD SDA=GP2, SCL=GP3. AS608 RX=GP4 (Pico TX), TX=GP5 (Pico RX).
 from machine import UART, Pin, I2C
 import time
@@ -260,7 +260,7 @@ def poll():
 
 def main():
     global slots
-    print("Starting Basma attendance reader")
+    print("Starting Parousia attendance reader")
     lcd.show("Fingerprint", "Initializing...")
     if not USB:
         connect_wifi()

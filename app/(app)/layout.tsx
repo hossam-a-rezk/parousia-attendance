@@ -43,10 +43,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   </div></main>;
 
   return <MeCtx.Provider value={me}><UsbProvider><div className="shell">
-    <header className="top"><b>Basma</b><button aria-expanded={open} onClick={() => setOpen(true)}>Menu</button></header>
+    <header className="top"><b>Parousia</b><button aria-expanded={open} onClick={() => setOpen(true)}>Menu</button></header>
     {open && <button className="scrim" aria-label="Close menu" onClick={() => setOpen(false)} />}
     <aside className={`side ${open ? "open" : ""}`}>
-      <div className="brand">Basma</div>
+      <div className="brand">Parousia</div>
       <nav aria-label="Main menu">{NAV.map(([group, links]) => <div key={group}><span>{group}</span>
         {links.map(([href, label]) => <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>{label}</Link>)}
         {group === "System" && me.role === "admin" && <Link href="/users" aria-current={path === "/users" ? "page" : undefined}>Lecturer accounts{pending > 0 && <b className="count">{pending}</b>}</Link>}

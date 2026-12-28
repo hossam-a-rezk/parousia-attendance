@@ -1,4 +1,5 @@
 // Passes requests from a reader on the USB cable to the site's device API.
+// The @BASMA tag is the old project name. Installed boards use it, so it must not change.
 // The board prints "@BASMA {id,path,token,body}" and gets "@BASMA {id,ack}" then "@BASMA {id,status,data}".
 export type SerialStreams = { readable: ReadableStream<Uint8Array> | null; writable: WritableStream<Uint8Array> | null };
 const MARK = "@BASMA ", PATHS = ["scan", "poll", "result"];

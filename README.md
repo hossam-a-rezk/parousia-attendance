@@ -1,4 +1,4 @@
-# Basma attendance
+# Parousia attendance
 
 Fingerprint attendance for lectures. A Raspberry Pi Pico 2 W with an AS608 sensor and a 16x2 LCD sends each scan to the website, which finds the right lecture and marks the student present, late or absent.
 
